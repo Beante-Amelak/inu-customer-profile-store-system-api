@@ -1,0 +1,104 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mule xmlns="http://www.mulesoft.org/schema/mule/core"
+      xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      xmlns:munit="http://www.mulesoft.org/schema/mule/munit"
+      xmlns:munit-tools="http://www.mulesoft.org/schema/mule/munit-tools"
+      xmlns:mongo="http://www.mulesoft.org/schema/mule/mongo"
+      xsi:schemaLocation="
+        http://www.mulesoft.org/schema/mule/core http://www.mulesoft.org/schema/mule/core/current/mule.xsd
+        http://www.mulesoft.org/schema/mule/munit http://www.mulesoft.org/schema/mule/munit/current/mule-munit.xsd
+        http://www.mulesoft.org/schema/mule/munit-tools http://www.mulesoft.org/schema/mule/munit-tools/current/mule-munit-tools.xsd
+        http://www.mulesoft.org/schema/mule/mongo http://www.mulesoft.org/schema/mule/mongo/current/mule-mongo.xsd">
+
+    <munit:config name="get-profiles-test-suite"/>
+
+    <!-- =============================================
+         TEST: GET /profiles - Success with results
+         ============================================= -->
+    <munit:test name="get-profiles-success-test" description="Test GET /profiles returns profiles successfully">
+        <munit:behavior>
+            <!-- Mock MongoDB find-documents operation -->
+            <munit-tools:mock-when processor="mongo:find-documents">
+                <munit-tools:with-attributes>
+                    <munit-tools:with-attribute attributeName="doc:name" whereValue="#['Find Profiles']"/>
+                </munit-tools:with-attributes>
+                <munit-tools:then-return>
+                    <munit-tools:payload value='#[[{"_id": "abc123", "customerId": "C12345", "firstName": "John", "lastName": "Doe", "email": "john.doe@example.com"}]]' mediaType="application/json"/>
+                </munit-tools:then-return>
+            </munit-tools:mock-when>
+        </munit:behavior>
+
+        <munit:execution>
+            <munit:set-event>
+                <munit:payload value='#[""]' mediaType="application/json"/>
+                <munit:attributes value='#[{method: "GET", requestPath: "/api/v1/profiles", queryParams: {}}]'/>
+            </munit:set-event>
+            <flow-ref name="get-profiles-flow"/>
+        </munit:execution>
+
+        <munit:validation>
+            <munit-tools:assert-that expression="#[payload]" is="#[MunitTools::notNullValue()]" message="Payload should not be null"/>
+            <munit-tools:assert-equals actual="#[sizeOf(payload)]" expected="#[1]" message="Should return one profile"/>
+            <munit-tools:assert-equals actual="#[payload[0].customerId]" expected='#["C12345"]' message="Customer ID should match"/>
+            <munit-tools:assert-that expression="#[payload[0].'_id']" is="#[MunitTools::nullValue()]" message="MongoDB _id should be removed"/>
+        </munit:validation>
+    </munit:test>
+
+    <!-- =============================================
+         TEST: GET /profiles - Success with filter
+         ============================================= -->
+    <munit:test name="get-profiles-with-filter-test" description="Test GET /profiles with customerId filter">
+        <munit:behavior>
+            <munit-tools:mock-when processor="mongo:find-documents">
+                <munit-tools:with-attributes>
+                    <munit-tools:with-attribute attributeName="doc:name" whereValue="#['Find Profiles']"/>
+                </munit-tools:with-attributes>
+                <munit-tools:then-return>
+                    <munit-tools:payload value='#[[{"_id": "xyz789", "customerId": "C67890", "firstName": "Jane", "lastName": "Smith", "email": "jane.smith@example.com"}]]' mediaType="application/json"/>
+                </munit-tools:then-return>
+            </munit-tools:mock-when>
+        </munit:behavior>
+
+        <munit:execution>
+            <munit:set-event>
+                <munit:payload value='#[""]' mediaType="application/json"/>
+                <munit:attributes value='#[{method: "GET", requestPath: "/api/v1/profiles", queryParams: {customerId: "C67890"}}]'/>
+            </munit:set-event>
+            <flow-ref name="get-profiles-flow"/>
+        </munit:execution>
+
+        <munit:validation>
+            <munit-tools:assert-equals actual="#[payload[0].customerId]" expected='#["C67890"]' message="Filtered customer ID should match"/>
+        </munit:validation>
+    </munit:test>
+
+    <!-- =============================================
+         TEST: GET /profiles - Empty results
+         ============================================= -->
+    <munit:test name="get-profiles-empty-results-test" description="Test GET /profiles returns empty array when no profiles found">
+        <munit:behavior>
+            <munit-tools:mock-when processor="mongo:find-documents">
+                <munit-tools:with-attributes>
+                    <munit-tools:with-attribute attributeName="doc:name" whereValue="#['Find Profiles']"/>
+                </munit-tools:with-attributes>
+                <munit-tools:then-return>
+                    <munit-tools:payload value='#[[]]' mediaType="application/json"/>
+                </munit-tools:then-return>
+            </munit-tools:mock-when>
+        </munit:behavior>
+
+        <munit:execution>
+            <munit:set-event>
+                <munit:payload value='#[""]' mediaType="application/json"/>
+                <munit:attributes value='#[{method: "GET", requestPath: "/api/v1/profiles", queryParams: {customerId: "NONEXISTENT"}}]'/>
+            </munit:set-event>
+            <flow-ref name="get-profiles-flow"/>
+        </munit:execution>
+
+        <munit:validation>
+            <munit-tools:assert-that expression="#[payload]" is="#[MunitTools::notNullValue()]" message="Payload should not be null"/>
+            <munit-tools:assert-equals actual="#[sizeOf(payload)]" expected="#[0]" message="Should return empty array"/>
+        </munit:validation>
+    </munit:test>
+
+</mule>

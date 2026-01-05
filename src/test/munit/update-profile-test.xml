@@ -1,0 +1,163 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mule xmlns="http://www.mulesoft.org/schema/mule/core"
+      xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      xmlns:munit="http://www.mulesoft.org/schema/mule/munit"
+      xmlns:munit-tools="http://www.mulesoft.org/schema/mule/munit-tools"
+      xmlns:mongo="http://www.mulesoft.org/schema/mule/mongo"
+      xsi:schemaLocation="
+        http://www.mulesoft.org/schema/mule/core http://www.mulesoft.org/schema/mule/core/current/mule.xsd
+        http://www.mulesoft.org/schema/mule/munit http://www.mulesoft.org/schema/mule/munit/current/mule-munit.xsd
+        http://www.mulesoft.org/schema/mule/munit-tools http://www.mulesoft.org/schema/mule/munit-tools/current/mule-munit-tools.xsd
+        http://www.mulesoft.org/schema/mule/mongo http://www.mulesoft.org/schema/mule/mongo/current/mule-mongo.xsd">
+
+    <munit:config name="update-profile-test-suite"/>
+
+    <!-- =============================================
+         TEST: PATCH /profiles/{customerId} - Success
+         ============================================= -->
+    <munit:test name="update-profile-success-test" description="Test PATCH /profiles/{customerId} updates profile successfully">
+        <munit:behavior>
+            <!-- Mock find to check profile exists -->
+            <munit-tools:mock-when processor="mongo:find-documents">
+                <munit-tools:with-attributes>
+                    <munit-tools:with-attribute attributeName="doc:name" whereValue="#['Find Existing Profile']"/>
+                </munit-tools:with-attributes>
+                <munit-tools:then-return>
+                    <munit-tools:payload value='#[[{"_id": "existing_id", "customerId": "C12345", "firstName": "John", "lastName": "Doe"}]]' mediaType="application/json"/>
+                </munit-tools:then-return>
+            </munit-tools:mock-when>
+            <!-- Mock update operation -->
+            <munit-tools:mock-when processor="mongo:update-documents">
+                <munit-tools:with-attributes>
+                    <munit-tools:with-attribute attributeName="doc:name" whereValue="#['Update Profile']"/>
+                </munit-tools:with-attributes>
+                <munit-tools:then-return>
+                    <munit-tools:payload value='#[{"acknowledged": true, "matchedCount": 1, "modifiedCount": 1}]' mediaType="application/json"/>
+                </munit-tools:then-return>
+            </munit-tools:mock-when>
+        </munit:behavior>
+
+        <munit:execution>
+            <munit:set-event>
+                <munit:payload value='#[{"phone": "+1-555-555-9999"}]' mediaType="application/json"/>
+                <munit:attributes value='#[{method: "PATCH", requestPath: "/api/v1/profiles/C12345", uriParams: {customerId: "C12345"}, queryParams: {}}]'/>
+            </munit:set-event>
+            <flow-ref name="update-profile-flow"/>
+        </munit:execution>
+
+        <munit:validation>
+            <munit-tools:assert-that expression="#[payload]" is="#[MunitTools::notNullValue()]" message="Payload should not be null"/>
+            <munit-tools:assert-equals actual="#[payload.customerId]" expected='#["C12345"]' message="Customer ID should match"/>
+            <munit-tools:assert-that expression="#[payload.message]" is="#[MunitTools::containsString('successfully')]" message="Success message should be present"/>
+            <munit-tools:assert-equals actual="#[vars.httpStatus]" expected="#[200]" message="HTTP status should be 200"/>
+        </munit:validation>
+    </munit:test>
+
+    <!-- =============================================
+         TEST: PATCH /profiles/{customerId} - Not Found
+         ============================================= -->
+    <munit:test name="update-profile-not-found-test" description="Test PATCH /profiles/{customerId} returns 404 when profile not found" expectedErrorType="APP:NOT_FOUND">
+        <munit:behavior>
+            <munit-tools:mock-when processor="mongo:find-documents">
+                <munit-tools:with-attributes>
+                    <munit-tools:with-attribute attributeName="doc:name" whereValue="#['Find Existing Profile']"/>
+                </munit-tools:with-attributes>
+                <munit-tools:then-return>
+                    <munit-tools:payload value='#[[]]' mediaType="application/json"/>
+                </munit-tools:then-return>
+            </munit-tools:mock-when>
+        </munit:behavior>
+
+        <munit:execution>
+            <munit:set-event>
+                <munit:payload value='#[{"phone": "+1-555-555-9999"}]' mediaType="application/json"/>
+                <munit:attributes value='#[{method: "PATCH", requestPath: "/api/v1/profiles/NONEXISTENT", uriParams: {customerId: "NONEXISTENT"}, queryParams: {}}]'/>
+            </munit:set-event>
+            <flow-ref name="update-profile-flow"/>
+        </munit:execution>
+    </munit:test>
+
+    <!-- =============================================
+         TEST: PATCH /profiles/{customerId} - Multiple Fields Update
+         ============================================= -->
+    <munit:test name="update-profile-multiple-fields-test" description="Test PATCH /profiles/{customerId} updates multiple fields">
+        <munit:behavior>
+            <munit-tools:mock-when processor="mongo:find-documents">
+                <munit-tools:with-attributes>
+                    <munit-tools:with-attribute attributeName="doc:name" whereValue="#['Find Existing Profile']"/>
+                </munit-tools:with-attributes>
+                <munit-tools:then-return>
+                    <munit-tools:payload value='#[[{"_id": "existing_id", "customerId": "C67890", "firstName": "Jane", "lastName": "Smith"}]]' mediaType="application/json"/>
+                </munit-tools:then-return>
+            </munit-tools:mock-when>
+            <munit-tools:mock-when processor="mongo:update-documents">
+                <munit-tools:with-attributes>
+                    <munit-tools:with-attribute attributeName="doc:name" whereValue="#['Update Profile']"/>
+                </munit-tools:with-attributes>
+                <munit-tools:then-return>
+                    <munit-tools:payload value='#[{"acknowledged": true, "matchedCount": 1, "modifiedCount": 1}]' mediaType="application/json"/>
+                </munit-tools:then-return>
+            </munit-tools:mock-when>
+        </munit:behavior>
+
+        <munit:execution>
+            <munit:set-event>
+                <munit:payload value='#[{
+                    "firstName": "Janet",
+                    "email": "janet.smith@example.com",
+                    "phone": "+1-555-555-0000"
+                }]' mediaType="application/json"/>
+                <munit:attributes value='#[{method: "PATCH", requestPath: "/api/v1/profiles/C67890", uriParams: {customerId: "C67890"}, queryParams: {}}]'/>
+            </munit:set-event>
+            <flow-ref name="update-profile-flow"/>
+        </munit:execution>
+
+        <munit:validation>
+            <munit-tools:assert-equals actual="#[payload.customerId]" expected='#["C67890"]' message="Customer ID should match"/>
+            <munit-tools:assert-equals actual="#[vars.httpStatus]" expected="#[200]" message="HTTP status should be 200"/>
+        </munit:validation>
+    </munit:test>
+
+    <!-- =============================================
+         TEST: PATCH /profiles/{customerId} - Update Nested Arrays
+         ============================================= -->
+    <munit:test name="update-profile-nested-data-test" description="Test PATCH /profiles/{customerId} updates nested array data">
+        <munit:behavior>
+            <munit-tools:mock-when processor="mongo:find-documents">
+                <munit-tools:with-attributes>
+                    <munit-tools:with-attribute attributeName="doc:name" whereValue="#['Find Existing Profile']"/>
+                </munit-tools:with-attributes>
+                <munit-tools:then-return>
+                    <munit-tools:payload value='#[[{"_id": "existing_id", "customerId": "C99999", "firstName": "Test", "accounts": []}]]' mediaType="application/json"/>
+                </munit-tools:then-return>
+            </munit-tools:mock-when>
+            <munit-tools:mock-when processor="mongo:update-documents">
+                <munit-tools:with-attributes>
+                    <munit-tools:with-attribute attributeName="doc:name" whereValue="#['Update Profile']"/>
+                </munit-tools:with-attributes>
+                <munit-tools:then-return>
+                    <munit-tools:payload value='#[{"acknowledged": true, "matchedCount": 1, "modifiedCount": 1}]' mediaType="application/json"/>
+                </munit-tools:then-return>
+            </munit-tools:mock-when>
+        </munit:behavior>
+
+        <munit:execution>
+            <munit:set-event>
+                <munit:payload value='#[{
+                    "accounts": [
+                        {"accountId": "NEW-A001", "system": "Salesforce", "status": "Active"},
+                        {"accountId": "NEW-A002", "system": "ERP", "status": "Pending"}
+                    ]
+                }]' mediaType="application/json"/>
+                <munit:attributes value='#[{method: "PATCH", requestPath: "/api/v1/profiles/C99999", uriParams: {customerId: "C99999"}, queryParams: {}}]'/>
+            </munit:set-event>
+            <flow-ref name="update-profile-flow"/>
+        </munit:execution>
+
+        <munit:validation>
+            <munit-tools:assert-equals actual="#[payload.customerId]" expected='#["C99999"]' message="Customer ID should match"/>
+            <munit-tools:assert-equals actual="#[vars.httpStatus]" expected="#[200]" message="HTTP status should be 200"/>
+        </munit:validation>
+    </munit:test>
+
+</mule>

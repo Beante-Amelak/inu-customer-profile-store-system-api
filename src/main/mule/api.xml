@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mule xmlns="http://www.mulesoft.org/schema/mule/core"
+      xmlns:doc="http://www.mulesoft.org/schema/mule/documentation"
+      xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      xmlns:http="http://www.mulesoft.org/schema/mule/http"
+      xmlns:apikit="http://www.mulesoft.org/schema/mule/mule-apikit"
+      xmlns:ee="http://www.mulesoft.org/schema/mule/ee/core"
+      xsi:schemaLocation="
+        http://www.mulesoft.org/schema/mule/core http://www.mulesoft.org/schema/mule/core/current/mule.xsd
+        http://www.mulesoft.org/schema/mule/http http://www.mulesoft.org/schema/mule/http/current/mule-http.xsd
+        http://www.mulesoft.org/schema/mule/mule-apikit http://www.mulesoft.org/schema/mule/mule-apikit/current/mule-apikit.xsd
+        http://www.mulesoft.org/schema/mule/ee/core http://www.mulesoft.org/schema/mule/ee/core/current/mule-ee.xsd">
+
+    <!-- =============================================
+         MAIN API FLOW
+         ============================================= -->
+    <flow name="api-main" doc:name="API Main Flow">
+        <http:listener config-ref="HTTP_Listener_Config" path="${http.basePath}/*" doc:name="HTTP Listener">
+            <http:response statusCode="#[vars.httpStatus default 200]">
+                <http:headers><![CDATA[#[vars.outboundHeaders default {}]]]></http:headers>
+            </http:response>
+            <http:error-response statusCode="#[vars.httpStatus default 500]">
+                <http:body><![CDATA[#[payload]]]></http:body>
+                <http:headers><![CDATA[#[vars.outboundHeaders default {}]]]></http:headers>
+            </http:error-response>
+        </http:listener>
+
+        <!-- Log incoming request -->
+        <flow-ref name="log-request-subflow" doc:name="Log Request"/>
+
+        <!-- Route request through APIKit -->
+        <apikit:router config-ref="api-config" doc:name="APIKit Router"/>
+
+        <!-- Log outgoing response -->
+        <flow-ref name="log-response-subflow" doc:name="Log Response"/>
+
+        <error-handler ref="global-error-handler"/>
+    </flow>
+
+    <!-- =============================================
+         API CONSOLE FLOW
+         ============================================= -->
+    <flow name="api-console" doc:name="API Console Flow">
+        <http:listener config-ref="HTTP_Listener_Config" path="/console/*" doc:name="HTTP Listener">
+            <http:response statusCode="#[vars.httpStatus default 200]">
+                <http:headers><![CDATA[#[vars.outboundHeaders default {}]]]></http:headers>
+            </http:response>
+        </http:listener>
+        <apikit:console config-ref="api-config" doc:name="APIKit Console"/>
+    </flow>
+
+    <!-- =============================================
+         GET /profiles - Retrieve customer profiles
+         ============================================= -->
+    <flow name="get:\profiles:api-config" doc:name="GET /profiles">
+        <logger level="INFO" message="Processing GET /profiles request" doc:name="Log Start"/>
+        <flow-ref name="get-profiles-flow" doc:name="Get Profiles Implementation"/>
+    </flow>
+
+    <!-- =============================================
+         POST /profiles - Create customer profile
+         ============================================= -->
+    <flow name="post:\profiles:application\json:api-config" doc:name="POST /profiles">
+        <logger level="INFO" message="Processing POST /profiles request" doc:name="Log Start"/>
+        <flow-ref name="create-profile-flow" doc:name="Create Profile Implementation"/>
+    </flow>
+
+    <!-- =============================================
+         GET /profiles/{customerId} - Get profile by ID
+         ============================================= -->
+    <flow name="get:\profiles\(customerId):api-config" doc:name="GET /profiles/{customerId}">
+        <logger level="INFO" message="Processing GET /profiles/{customerId} request" doc:name="Log Start"/>
+        <flow-ref name="get-profile-by-id-flow" doc:name="Get Profile By ID Implementation"/>
+    </flow>
+
+    <!-- =============================================
+         PATCH /profiles/{customerId} - Update profile
+         ============================================= -->
+    <flow name="patch:\profiles\(customerId):application\json:api-config" doc:name="PATCH /profiles/{customerId}">
+        <logger level="INFO" message="Processing PATCH /profiles/{customerId} request" doc:name="Log Start"/>
+        <flow-ref name="update-profile-flow" doc:name="Update Profile Implementation"/>
+    </flow>
+
+</mule>

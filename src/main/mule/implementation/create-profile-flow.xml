@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mule xmlns="http://www.mulesoft.org/schema/mule/core"
+      xmlns:doc="http://www.mulesoft.org/schema/mule/documentation"
+      xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      xmlns:ee="http://www.mulesoft.org/schema/mule/ee/core"
+      xmlns:mongo="http://www.mulesoft.org/schema/mule/mongo"
+      xsi:schemaLocation="
+        http://www.mulesoft.org/schema/mule/core http://www.mulesoft.org/schema/mule/core/current/mule.xsd
+        http://www.mulesoft.org/schema/mule/ee/core http://www.mulesoft.org/schema/mule/ee/core/current/mule-ee.xsd
+        http://www.mulesoft.org/schema/mule/mongo http://www.mulesoft.org/schema/mule/mongo/current/mule-mongo.xsd">
+
+    <!-- =============================================
+         CREATE PROFILE FLOW
+         Creates or upserts a customer profile
+         ============================================= -->
+    <sub-flow name="create-profile-flow" doc:name="Create Profile Flow">
+        
+        <!-- Store original payload -->
+        <set-variable variableName="profilePayload" value="#[payload]" doc:name="Store Profile Payload"/>
+
+        <!-- Validate required fields -->
+        <flow-ref name="validate-profile-payload-subflow" doc:name="Validate Profile Payload"/>
+
+        <!-- Prepare document for MongoDB with normalized structure -->
+        <ee:transform doc:name="Prepare Document">
+            <ee:variables>
+                <ee:set-variable variableName="mongoDocument"><![CDATA[%dw 2.0
+output application/json
+var profile = vars.profilePayload
+---
+{
+    customerId: profile.customerId,
+    firstName: profile.firstName default null,
+    lastName: profile.lastName default null,
+    email: profile.email default null,
+    phone: profile.phone default null,
+    accounts: profile.accounts default [],
+    orders: profile.orders default [],
+    ecommerceBehavior: profile.ecommerceBehavior default [],
+    createdAt: now(),
+    updatedAt: now()
+}]]></ee:set-variable>
+                <ee:set-variable variableName="mongoQuery"><![CDATA[%dw 2.0
+output application/json
+---
+{customerId: vars.profilePayload.customerId}]]></ee:set-variable>
+                <ee:set-variable variableName="dbOperation"><![CDATA["UPSERT"]]></ee:set-variable>
+                <ee:set-variable variableName="dbCollection"><![CDATA["${mongo.collection}"]]></ee:set-variable>
+            </ee:variables>
+        </ee:transform>
+
+        <logger level="DEBUG" message="#['Creating/Upserting profile for customerId: ' ++ vars.profilePayload.customerId]" doc:name="Log Operation"/>
+
+        <!-- Execute MongoDB upsert operation -->
+        <mongo:update-documents config-ref="MongoDB_Config" 
+            collectionName="${mongo.collection}" 
+            upsert="true"
+            doc:name="Upsert Profile">
+            <mongo:query><![CDATA[#[vars.mongoQuery]]]></mongo:query>
+            <mongo:content-to-update><![CDATA[#[{"\$set": vars.mongoDocument}]]]></mongo:content-to-update>
+        </mongo:update-documents>
+
+        <!-- Log database operation -->
+        <flow-ref name="log-db-operation-subflow" doc:name="Log DB Operation"/>
+
+        <!-- Set success response -->
+        <ee:transform doc:name="Set Success Response">
+            <ee:message>
+                <ee:set-payload><![CDATA[%dw 2.0
+output application/json
+---
+{
+    message: "Customer profile created/updated successfully",
+    customerId: vars.profilePayload.customerId
+}]]></ee:set-payload>
+            </ee:message>
+            <ee:variables>
+                <ee:set-variable variableName="httpStatus"><![CDATA[201]]></ee:set-variable>
+            </ee:variables>
+        </ee:transform>
+
+    </sub-flow>
+
+</mule>

@@ -1,0 +1,144 @@
+#%RAML 1.0
+title: Customer Profile Store System API
+version: v1
+baseUri: https://api.company.com/customer-profile-store/{version}
+mediaType: application/json
+protocols:
+  - HTTPS
+
+documentation:
+  - title: API Purpose
+    content: |
+      Provides standardized access to customer profiles stored in MongoDB.
+      Abstracts database details and exposes normalized profiles for
+      Process APIs in Customer 360 aggregation.
+
+  - title: Source System
+    content: |
+      System of Record: MongoDB document store
+      Objects Exposed:
+      - Aggregated Customer Profiles
+
+securitySchemes:
+  client-id-auth:
+    type: x-client-credentials
+    description: Client ID and Client Secret enforcement via Anypoint API Manager
+    describedBy:
+      headers:
+        client_id:
+          type: string
+          required: true
+        client_secret:
+          type: string
+          required: true
+      responses:
+        401:
+          description: Unauthorized
+
+securedBy:
+  - client-id-auth
+
+types:
+  CustomerProfile: !include types/customer-profile.raml
+  ErrorResponse: !include types/error-response.raml
+
+/profiles:
+  description: Collection of customer profiles
+
+  get:
+    description: Retrieve customer profiles with optional filters
+    queryParameters:
+      customerId?:
+        type: string
+        description: Filter by customerId
+      email?:
+        type: string
+        description: Filter by email
+    responses:
+      200:
+        body:
+          application/json:
+            type: CustomerProfile[]
+            example: !include examples/customer-profiles-example.json
+      400:
+        body:
+          application/json:
+            type: ErrorResponse
+            example: !include examples/error-response-example.json
+      500:
+        body:
+          application/json:
+            type: ErrorResponse
+            example: !include examples/error-response-example.json
+
+  post:
+    description: Create or upsert a customer profile
+    body:
+      application/json:
+        type: CustomerProfile
+        example: !include examples/customer-profile-example.json
+    responses:
+      201:
+        description: Customer profile created or updated
+      400:
+        body:
+          application/json:
+            type: ErrorResponse
+            example: !include examples/error-response-example.json
+      500:
+        body:
+          application/json:
+            type: ErrorResponse
+            example: !include examples/error-response-example.json
+
+/profiles/{customerId}:
+  uriParameters:
+    customerId:
+      type: string
+      required: true
+      description: Unique customer identifier
+
+  get:
+    description: Retrieve a single customer profile by ID
+    responses:
+      200:
+        body:
+          application/json:
+            type: CustomerProfile
+            example: !include examples/customer-profile-example.json
+      404:
+        body:
+          application/json:
+            type: ErrorResponse
+            example: !include examples/error-response-example.json
+      500:
+        body:
+          application/json:
+            type: ErrorResponse
+            example: !include examples/error-response-example.json
+
+  patch:
+    description: Partially update a customer profile
+    body:
+      application/json:
+        type: object
+        example:
+          phone: "+1-555-555-9999"
+    responses:
+      200:
+        description: Profile updated successfully
+      400:
+        body:
+          application/json:
+            type: ErrorResponse
+            example: !include examples/error-response-example.json
+      404:
+        body:
+          application/json:
+            type: ErrorResponse
+            example: !include examples/error-response-example.json
+      500:
+        body:
+          application/json:
+            type: ErrorResponse
+            example: !include examples/error-response-example.json

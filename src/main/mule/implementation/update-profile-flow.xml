@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mule xmlns="http://www.mulesoft.org/schema/mule/core"
+      xmlns:doc="http://www.mulesoft.org/schema/mule/documentation"
+      xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      xmlns:ee="http://www.mulesoft.org/schema/mule/ee/core"
+      xmlns:mongo="http://www.mulesoft.org/schema/mule/mongo"
+      xsi:schemaLocation="
+        http://www.mulesoft.org/schema/mule/core http://www.mulesoft.org/schema/mule/core/current/mule.xsd
+        http://www.mulesoft.org/schema/mule/ee/core http://www.mulesoft.org/schema/mule/ee/core/current/mule-ee.xsd
+        http://www.mulesoft.org/schema/mule/mongo http://www.mulesoft.org/schema/mule/mongo/current/mule-mongo.xsd">
+
+    <!-- =============================================
+         UPDATE PROFILE FLOW
+         Partially updates a customer profile
+         ============================================= -->
+    <sub-flow name="update-profile-flow" doc:name="Update Profile Flow">
+        
+        <!-- Extract and validate customerId from URI parameters -->
+        <set-variable variableName="customerId" value="#[attributes.uriParams.customerId]" doc:name="Set Customer ID"/>
+        <set-variable variableName="updatePayload" value="#[payload]" doc:name="Store Update Payload"/>
+        <flow-ref name="validate-customer-id-subflow" doc:name="Validate Customer ID"/>
+
+        <!-- First check if profile exists -->
+        <ee:transform doc:name="Build Find Query">
+            <ee:variables>
+                <ee:set-variable variableName="mongoQuery"><![CDATA[%dw 2.0
+output application/json
+---
+{customerId: vars.customerId}]]></ee:set-variable>
+            </ee:variables>
+        </ee:transform>
+
+        <!-- Check if profile exists -->
+        <mongo:find-documents config-ref="MongoDB_Config" collectionName="${mongo.collection}" doc:name="Find Existing Profile">
+            <mongo:query><![CDATA[#[vars.mongoQuery]]]></mongo:query>
+        </mongo:find-documents>
+
+        <choice doc:name="Check Profile Exists">
+            <when expression="#[isEmpty(payload)]">
+                <raise-error type="APP:NOT_FOUND" description="#['Customer profile not found for customerId: ' ++ vars.customerId]" doc:name="Raise Not Found"/>
+            </when>
+            <otherwise>
+                <!-- Prepare update document -->
+                <ee:transform doc:name="Prepare Update Document">
+                    <ee:variables>
+                        <ee:set-variable variableName="updateDocument"><![CDATA[%dw 2.0
+output application/json
+var updates = vars.updatePayload
+---
+{
+    "\$set": (updates ++ {updatedAt: now()})
+}]]></ee:set-variable>
+                        <ee:set-variable variableName="dbOperation"><![CDATA["UPDATE"]]></ee:set-variable>
+                        <ee:set-variable variableName="dbCollection"><![CDATA["${mongo.collection}"]]></ee:set-variable>
+                    </ee:variables>
+                </ee:transform>
+
+                <logger level="DEBUG" message="#['Updating profile for customerId: ' ++ vars.customerId]" doc:name="Log Operation"/>
+
+                <!-- Execute MongoDB update operation -->
+                <mongo:update-documents config-ref="MongoDB_Config" 
+                    collectionName="${mongo.collection}" 
+                    doc:name="Update Profile">
+                    <mongo:query><![CDATA[#[vars.mongoQuery]]]></mongo:query>
+                    <mongo:content-to-update><![CDATA[#[vars.updateDocument]]]></mongo:content-to-update>
+                </mongo:update-documents>
+
+                <!-- Log database operation -->
+                <flow-ref name="log-db-operation-subflow" doc:name="Log DB Operation"/>
+
+                <!-- Set success response -->
+                <ee:transform doc:name="Set Success Response">
+                    <ee:message>
+                        <ee:set-payload><![CDATA[%dw 2.0
+output application/json
+---
+{
+    message: "Customer profile updated successfully",
+    customerId: vars.customerId
+}]]></ee:set-payload>
+                    </ee:message>
+                    <ee:variables>
+                        <ee:set-variable variableName="httpStatus"><![CDATA[200]]></ee:set-variable>
+                    </ee:variables>
+                </ee:transform>
+            </otherwise>
+        </choice>
+
+    </sub-flow>
+
+</mule>

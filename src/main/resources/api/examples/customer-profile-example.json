@@ -1,0 +1,49 @@
+{
+  "customerId": "C12345",
+  "firstName": "John",
+  "lastName": "Doe",
+  "email": "john.doe@example.com",
+  "phone": "+1-555-555-5555",
+  "accounts": [
+    {
+      "accountId": "A123",
+      "system": "Salesforce",
+      "status": "Active"
+    },
+    {
+      "accountId": "ERP-1001",
+      "system": "ERP",
+      "status": "Completed"
+    }
+  ],
+  "orders": [
+    {
+      "orderId": "ORD-1001",
+      "system": "ERP",
+      "totalAmount": 450.75,
+      "currency": "USD",
+      "orderDate": "2026-01-02T10:30:00Z"
+    }
+  ],
+  "ecommerceBehavior": [
+    {
+      "lastLogin": "2026-01-03T08:15:00Z",
+      "preferredChannel": "mobile",
+      "lastPurchaseChannel": "ecommerce",
+      "carts": [
+        {
+          "cartId": "CART-001",
+          "createdDate": "2026-01-02T10:00:00Z",
+          "items": [
+            {
+              "itemId": "ITEM-001",
+              "description": "Laptop",
+              "quantity": 1,
+              "price": 450.75
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

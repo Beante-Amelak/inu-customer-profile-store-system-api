@@ -1,0 +1,30 @@
+# =============================================
+# Customer Profile Store System API Configuration
+# =============================================
+
+# HTTP Listener Configuration
+http:
+  host: "0.0.0.0"
+  port: "8081"
+  basePath: "/api/v1"
+
+# MongoDB Configuration
+mongo:
+  host: "localhost"
+  port: "27017"
+  database: "customer360"
+  collection: "customerProfiles"
+  username: "mongouser"
+  connectionTimeout: "30000"
+  maxPoolSize: "10"
+
+# API Manager Configuration
+api:
+  id: "${api.id}"
+  name: "customer-profile-store-system-api"
+  version: "v1"
+
+# Logging Configuration
+logging:
+  level: "INFO"
+  maskFields: "password,secret,token,clientSecret"

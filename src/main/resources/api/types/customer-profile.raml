@@ -1,0 +1,74 @@
+#%RAML 1.0 DataType
+type: object
+description: Normalized customer profile aggregated from multiple systems
+properties:
+  customerId:
+    type: string
+    required: true
+  firstName?:
+    type: string
+  lastName?:
+    type: string
+  email?:
+    type: string
+  phone?:
+    type: string
+  accounts?:
+    type: array
+    items:
+      type: object
+      properties:
+        accountId:
+          type: string
+        system:
+          type: string
+        status:
+          type: string
+  orders?:
+    type: array
+    items:
+      type: object
+      properties:
+        orderId:
+          type: string
+        system:
+          type: string
+        totalAmount:
+          type: number
+        currency:
+          type: string
+        orderDate:
+          type: datetime
+  ecommerceBehavior?:
+    type: array
+    items:
+      type: object
+      properties:
+        lastLogin:
+          type: datetime
+        preferredChannel:
+          type: string
+        lastPurchaseChannel:
+          type: string
+        carts:
+          type: array
+          items:
+            type: object
+            properties:
+              cartId:
+                type: string
+              createdDate:
+                type: datetime
+              items:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    itemId:
+                      type: string
+                    description:
+                      type: string
+                    quantity:
+                      type: number
+                    price:
+                      type: number

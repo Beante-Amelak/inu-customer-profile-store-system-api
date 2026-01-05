@@ -1,0 +1,15 @@
+# =============================================
+# Secure Properties - Customer Profile Store API
+# =============================================
+# Note: Values should be encrypted using the secure-properties-tool
+# Example: java -jar secure-properties-tool.jar string encrypt AES CBC <key> <value>
+
+# MongoDB Secure Credentials
+mongo:
+  password: "![encrypted_mongo_password]"
+
+# API Client Credentials
+api:
+  client:
+    id: "![encrypted_client_id]"
+    secret: "![encrypted_client_secret]"

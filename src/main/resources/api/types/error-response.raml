@@ -1,0 +1,16 @@
+#%RAML 1.0 DataType
+type: object
+description: Standard error response format
+properties:
+  correlationId:
+    type: string
+    description: Unique identifier for request tracing
+  errorCode:
+    type: string
+    description: Application-specific error code
+  message:
+    type: string
+    description: Human-readable error message
+  timestamp:
+    type: datetime
+    description: Time when the error occurred

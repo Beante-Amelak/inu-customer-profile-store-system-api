@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mule xmlns="http://www.mulesoft.org/schema/mule/core"
+      xmlns:doc="http://www.mulesoft.org/schema/mule/documentation"
+      xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      xmlns:ee="http://www.mulesoft.org/schema/mule/ee/core"
+      xsi:schemaLocation="
+        http://www.mulesoft.org/schema/mule/core http://www.mulesoft.org/schema/mule/core/current/mule.xsd
+        http://www.mulesoft.org/schema/mule/ee/core http://www.mulesoft.org/schema/mule/ee/core/current/mule-ee.xsd">
+
+    <!-- =============================================
+         BUILD ERROR RESPONSE SUBFLOW
+         ============================================= -->
+    <sub-flow name="build-error-response-subflow" doc:name="Build Error Response Subflow">
+        <ee:transform doc:name="Build Standard Error Response">
+            <ee:message>
+                <ee:set-payload><![CDATA[%dw 2.0
+output application/json
+---
+{
+    correlationId: correlationId,
+    errorCode: vars.errorCode default "500",
+    message: vars.errorMessage default "An unexpected error occurred",
+    timestamp: now()
+}]]></ee:set-payload>
+            </ee:message>
+        </ee:transform>
+    </sub-flow>
+
+    <!-- =============================================
+         MAP MONGO ERROR SUBFLOW
+         ============================================= -->
+    <sub-flow name="map-mongo-error-subflow" doc:name="Map MongoDB Error Subflow">
+        <choice doc:name="Map Error Type">
+            <when expression="#[error.errorType.identifier == 'CONNECTIVITY']">
+                <set-variable variableName="errorCode" value="503" doc:name="Set 503"/>
+                <set-variable variableName="errorMessage" value="Database service unavailable" doc:name="Set Message"/>
+                <set-variable variableName="httpStatus" value="503" doc:name="Set HTTP Status"/>
+            </when>
+            <when expression="#[error.errorType.identifier == 'INVALID_INPUT']">
+                <set-variable variableName="errorCode" value="400" doc:name="Set 400"/>
+                <set-variable variableName="errorMessage" value="Invalid database input" doc:name="Set Message"/>
+                <set-variable variableName="httpStatus" value="400" doc:name="Set HTTP Status"/>
+            </when>
+            <otherwise>
+                <set-variable variableName="errorCode" value="500" doc:name="Set 500"/>
+                <set-variable variableName="errorMessage" value="Database error occurred" doc:name="Set Message"/>
+                <set-variable variableName="httpStatus" value="500" doc:name="Set HTTP Status"/>
+            </otherwise>
+        </choice>
+        <flow-ref name="build-error-response-subflow" doc:name="Build Error Response"/>
+    </sub-flow>
+
+    <!-- =============================================
+         VALIDATE CUSTOMER ID SUBFLOW
+         ============================================= -->
+    <sub-flow name="validate-customer-id-subflow" doc:name="Validate Customer ID Subflow">
+        <choice doc:name="Check Customer ID">
+            <when expression="#[isEmpty(vars.customerId)]">
+                <raise-error type="APP:VALIDATION" description="Customer ID is required" doc:name="Raise Validation Error"/>
+            </when>
+        </choice>
+    </sub-flow>
+
+    <!-- =============================================
+         VALIDATE PROFILE PAYLOAD SUBFLOW
+         ============================================= -->
+    <sub-flow name="validate-profile-payload-subflow" doc:name="Validate Profile Payload Subflow">
+        <choice doc:name="Check Required Fields">
+            <when expression="#[isEmpty(payload.customerId)]">
+                <raise-error type="APP:VALIDATION" description="customerId is required in the request body" doc:name="Raise Validation Error"/>
+            </when>
+        </choice>
+    </sub-flow>
+
+</mule>

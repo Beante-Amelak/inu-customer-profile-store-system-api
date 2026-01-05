@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mule xmlns="http://www.mulesoft.org/schema/mule/core"
+      xmlns:doc="http://www.mulesoft.org/schema/mule/documentation"
+      xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      xmlns:ee="http://www.mulesoft.org/schema/mule/ee/core"
+      xmlns:mongo="http://www.mulesoft.org/schema/mule/mongo"
+      xsi:schemaLocation="
+        http://www.mulesoft.org/schema/mule/core http://www.mulesoft.org/schema/mule/core/current/mule.xsd
+        http://www.mulesoft.org/schema/mule/ee/core http://www.mulesoft.org/schema/mule/ee/core/current/mule-ee.xsd
+        http://www.mulesoft.org/schema/mule/mongo http://www.mulesoft.org/schema/mule/mongo/current/mule-mongo.xsd">
+
+    <!-- =============================================
+         GET PROFILES FLOW
+         Retrieves customer profiles with optional filters
+         ============================================= -->
+    <sub-flow name="get-profiles-flow" doc:name="Get Profiles Flow">
+        
+        <!-- Build MongoDB query from query parameters -->
+        <ee:transform doc:name="Build Query">
+            <ee:variables>
+                <ee:set-variable variableName="mongoQuery"><![CDATA[%dw 2.0
+output application/json
+var customerIdFilter = if (!isEmpty(attributes.queryParams.customerId)) 
+    {customerId: attributes.queryParams.customerId} else {}
+var emailFilter = if (!isEmpty(attributes.queryParams.email)) 
+    {email: attributes.queryParams.email} else {}
+---
+customerIdFilter ++ emailFilter]]></ee:set-variable>
+                <ee:set-variable variableName="dbOperation"><![CDATA["FIND"]]></ee:set-variable>
+                <ee:set-variable variableName="dbCollection"><![CDATA["${mongo.collection}"]]></ee:set-variable>
+            </ee:variables>
+        </ee:transform>
+
+        <logger level="DEBUG" message="#['Executing MongoDB find with query: ' ++ write(vars.mongoQuery, 'application/json')]" doc:name="Log Query"/>
+
+        <!-- Execute MongoDB find operation -->
+        <mongo:find-documents config-ref="MongoDB_Config" collectionName="${mongo.collection}" doc:name="Find Profiles">
+            <mongo:query><![CDATA[#[vars.mongoQuery]]]></mongo:query>
+        </mongo:find-documents>
+
+        <!-- Log database operation -->
+        <flow-ref name="log-db-operation-subflow" doc:name="Log DB Operation"/>
+
+        <!-- Transform response - remove internal MongoDB _id field -->
+        <ee:transform doc:name="Transform Response">
+            <ee:message>
+                <ee:set-payload><![CDATA[%dw 2.0
+output application/json
+---
+payload map (profile) -> (profile - "_id")]]></ee:set-payload>
+            </ee:message>
+            <ee:variables>
+                <ee:set-variable variableName="httpStatus"><![CDATA[200]]></ee:set-variable>
+            </ee:variables>
+        </ee:transform>
+
+    </sub-flow>
+
+</mule>

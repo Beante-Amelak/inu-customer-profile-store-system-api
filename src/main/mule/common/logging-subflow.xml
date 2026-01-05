@@ -1,0 +1,97 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mule xmlns="http://www.mulesoft.org/schema/mule/core"
+      xmlns:doc="http://www.mulesoft.org/schema/mule/documentation"
+      xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      xmlns:ee="http://www.mulesoft.org/schema/mule/ee/core"
+      xsi:schemaLocation="
+        http://www.mulesoft.org/schema/mule/core http://www.mulesoft.org/schema/mule/core/current/mule.xsd
+        http://www.mulesoft.org/schema/mule/ee/core http://www.mulesoft.org/schema/mule/ee/core/current/mule-ee.xsd">
+
+    <!-- =============================================
+         LOG REQUEST SUBFLOW
+         ============================================= -->
+    <sub-flow name="log-request-subflow" doc:name="Log Request Subflow">
+        <ee:transform doc:name="Prepare Request Log">
+            <ee:variables>
+                <ee:set-variable variableName="requestLog"><![CDATA[%dw 2.0
+output application/json
+---
+{
+    logType: "REQUEST",
+    correlationId: correlationId,
+    timestamp: now(),
+    httpMethod: attributes.method default "UNKNOWN",
+    requestPath: attributes.requestPath default "UNKNOWN",
+    queryParams: attributes.queryParams default {},
+    clientIp: attributes.remoteAddress default "UNKNOWN"
+}]]></ee:set-variable>
+            </ee:variables>
+        </ee:transform>
+        <logger level="INFO" message="#[vars.requestLog]" doc:name="Log Request"/>
+    </sub-flow>
+
+    <!-- =============================================
+         LOG RESPONSE SUBFLOW
+         ============================================= -->
+    <sub-flow name="log-response-subflow" doc:name="Log Response Subflow">
+        <ee:transform doc:name="Prepare Response Log">
+            <ee:variables>
+                <ee:set-variable variableName="responseLog"><![CDATA[%dw 2.0
+output application/json
+---
+{
+    logType: "RESPONSE",
+    correlationId: correlationId,
+    timestamp: now(),
+    httpStatus: vars.httpStatus default 200,
+    responseSize: sizeOf(payload default "") default 0
+}]]></ee:set-variable>
+            </ee:variables>
+        </ee:transform>
+        <logger level="INFO" message="#[vars.responseLog]" doc:name="Log Response"/>
+    </sub-flow>
+
+    <!-- =============================================
+         LOG DATABASE OPERATION SUBFLOW
+         ============================================= -->
+    <sub-flow name="log-db-operation-subflow" doc:name="Log Database Operation Subflow">
+        <ee:transform doc:name="Prepare DB Log">
+            <ee:variables>
+                <ee:set-variable variableName="dbLog"><![CDATA[%dw 2.0
+output application/json
+---
+{
+    logType: "DATABASE",
+    correlationId: correlationId,
+    timestamp: now(),
+    operation: vars.dbOperation default "UNKNOWN",
+    collection: vars.dbCollection default "UNKNOWN",
+    recordCount: if (payload is Array) sizeOf(payload) else 1
+}]]></ee:set-variable>
+            </ee:variables>
+        </ee:transform>
+        <logger level="INFO" message="#[vars.dbLog]" doc:name="Log DB Operation"/>
+    </sub-flow>
+
+    <!-- =============================================
+         LOG ERROR SUBFLOW
+         ============================================= -->
+    <sub-flow name="log-error-subflow" doc:name="Log Error Subflow">
+        <ee:transform doc:name="Prepare Error Log">
+            <ee:variables>
+                <ee:set-variable variableName="errorLog"><![CDATA[%dw 2.0
+output application/json
+---
+{
+    logType: "ERROR",
+    correlationId: correlationId,
+    timestamp: now(),
+    errorType: error.errorType.namespace ++ ":" ++ error.errorType.identifier,
+    errorDescription: error.description default "Unknown error"
+}]]></ee:set-variable>
+            </ee:variables>
+        </ee:transform>
+        <logger level="ERROR" message="#[vars.errorLog]" doc:name="Log Error"/>
+    </sub-flow>
+
+</mule>
